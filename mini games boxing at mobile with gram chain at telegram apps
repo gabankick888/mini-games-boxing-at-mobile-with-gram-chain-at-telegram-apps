@@ -1,0 +1,104 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract TelegramBoxing {
+
+    struct Player {
+        uint256 wins;
+        uint256 losses;
+        uint256 points;
+        uint256 stamina;
+        bool registered;
+    }
+
+    mapping(address => Player) public players;
+
+    event Registered(address player);
+    event FightResult(
+        address player,
+        bool won,
+        uint256 points
+    );
+
+    function register() external {
+        require(!players[msg.sender].registered);
+
+        players[msg.sender] = Player({
+            wins: 0,
+            losses: 0,
+            points: 0,
+            stamina: 100,
+            registered: true
+        });
+
+        emit Registered(msg.sender);
+    }
+
+    function fight(uint8 attack) external {
+        Player storage p = players[msg.sender];
+
+        require(p.registered, "Register first");
+        require(p.stamina >= 20, "Not enough stamina");
+        require(attack <= 3, "Invalid attack");
+
+        p.stamina -= 20;
+
+        // Simple game result simulation
+        uint256 result = uint256(
+            keccak256(
+                abi.encodePacked(
+                    msg.sender,
+                    block.prevrandao,
+                    attack,
+                    block.timestamp
+                )
+            )
+        ) % 100;
+
+        bool won = result >= 40;
+
+        if (won) {
+            p.wins++;
+            p.points += 100;
+        } else {
+            p.losses++;
+            p.points += 20;
+        }
+
+        emit FightResult(
+            msg.sender,
+            won,
+            won ? 100 : 20
+        );
+    }
+
+    function recoverStamina() external {
+        Player storage p = players[msg.sender];
+
+        require(p.registered);
+        require(p.stamina < 100);
+
+        p.stamina = 100;
+    }
+
+    function getPlayer(address user)
+        external
+        view
+        returns (
+            uint256 wins,
+            uint256 losses,
+            uint256 points,
+            uint256 stamina
+        )
+    {
+        Player memory p = players[user];
+
+        return (
+            p.wins,
+            p.losses,
+            p.points,
+            p.stamina
+        );
+    }
+}
